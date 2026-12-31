@@ -67,6 +67,7 @@ def itm() -> Generator[FakeITM]:
         self.commit_delay = 0
         self.min_write_interval = 0
         self.confirm_interval = 0
+        self.verify_timeout = 0
 
     async def post(_self: ItmClient, body: str) -> str:
         return fake.handle(body)

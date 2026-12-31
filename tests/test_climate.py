@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from typing import TYPE_CHECKING
+from unittest.mock import patch
 
 import aiohttp
 import pytest
@@ -246,8 +247,12 @@ async def test_network_error_in_command_is_a_ha_error(
     hass: HomeAssistant, itm: FakeITM
 ) -> None:
     """Test a command that can't reach the iTM."""
-    itm.fail_next = aiohttp.ClientConnectionError("gone")
-    with pytest.raises(HomeAssistantError) as err:
+    # The library sends a request again once, so the iTM stays unreachable.
+    gone = aiohttp.ClientConnectionError("gone")
+    with (
+        patch.object(itm, "handle", side_effect=gone),
+        pytest.raises(HomeAssistantError) as err,
+    ):
         await _call(hass, SERVICE_SET_FAN_MODE, ROOM, **{ATTR_FAN_MODE: "low"})
     assert err.value.translation_key == "cannot_connect"
 
