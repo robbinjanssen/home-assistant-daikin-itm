@@ -137,4 +137,4 @@ work on a branch.
   `daikin_itm.zip`, which HACS installs (`zip_release` in `hacs.json`). Leave
   `version` at `0.0.0` in `manifest.json` and `pyproject.toml`.
 - Renovate keeps dependencies up to date and automerges minor and patch
-  updates.
+  updates, and major updates of the development tools.
