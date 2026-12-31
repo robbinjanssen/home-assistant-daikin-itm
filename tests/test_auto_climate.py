@@ -41,7 +41,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.daikin_itm import logbook
-from custom_components.daikin_itm.const import EVENT_AUTO_MODE
+from custom_components.daikin_itm.const import DOMAIN, EVENT_AUTO_MODE
 from custom_components.daikin_itm.diagnostics import (
     async_get_config_entry_diagnostics,
 )
@@ -260,6 +260,8 @@ async def test_stopped_at_the_unit_stops_auto_mode(
 ) -> None:
     """Test a unit stopped elsewhere ends auto mode."""
     await _start(hass)
+    # Not within verify_timeout of the start: the library would start it again.
+    await _minutes(hass, freezer, 1)
     itm.units[1].running = False
     await _minutes(hass, freezer, 2)
     assert state_of(hass, ROOM).state == HVACMode.OFF
@@ -562,8 +564,15 @@ async def test_failed_target_change_is_tried_again(
     """Test a target the iTM did not take is written later, not reverted."""
     await _start(hass)
     await _minutes(hass, freezer, 1)
-    itm.fail_next = aiohttp.ClientConnectionError("gone")
-    with pytest.raises(HomeAssistantError):
+    # The library sends a request again once, so the iTM stays unreachable. The
+    # write first checks the earlier one, retrying for confirm_timeout: read it once.
+    gone = aiohttp.ClientConnectionError("gone")
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    entry.runtime_data.client.confirm_timeout = 0  # the frozen clock never passes more
+    with (
+        patch.object(itm, "handle", side_effect=gone),
+        pytest.raises(HomeAssistantError),
+    ):
         await _call(hass, SERVICE_SET_TEMPERATURE, **{ATTR_TEMPERATURE: 23})
     assert itm.units[1].setpoint == 21
     await _minutes(hass, freezer, 2)

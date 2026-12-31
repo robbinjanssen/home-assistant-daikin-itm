@@ -133,7 +133,7 @@ class ItmClimate(  # pylint: disable=too-many-public-methods
         # The setpoint auto mode expects the unit to show in its current mode: the
         # last one it wrote or found. None until known, after a mode change and after
         # a failed write. Another value at the unit was set elsewhere.
-        self._expected_setpoint: int | None = None
+        self._expected_setpoint: float | None = None
 
     @property
     def supported_features(self) -> ClimateEntityFeature:
@@ -575,7 +575,8 @@ class ItmClimate(  # pylint: disable=too-many-public-methods
                 self.display_name,
                 unit.setpoint,
             )
-            self._expected_setpoint = auto.target = unit.setpoint
+            self._expected_setpoint = unit.setpoint
+            auto.target = round(unit.setpoint)
             self._record(auto.note(now, Reason.TARGET_CHANGED, unit.room_temperature))
 
     def _setpoint_to_write(self, now: datetime) -> bool:
@@ -686,7 +687,7 @@ class ItmClimate(  # pylint: disable=too-many-public-methods
         if temperature is not None:
             target = round(temperature)
         elif unit.running and unit.setpoint is not None:
-            target = unit.setpoint
+            target = round(unit.setpoint)
         else:
             target = self._auto.target
         self._auto.fan_offered = self._fan_offered

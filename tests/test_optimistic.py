@@ -72,8 +72,12 @@ async def test_change_the_itm_does_not_accept_is_undone(
     hass: HomeAssistant, itm: FakeITM
 ) -> None:
     """Test the entity goes back when the write fails."""
-    itm.fail_next = aiohttp.ClientConnectionError("gone")
-    with pytest.raises(HomeAssistantError):
+    # The library sends a request again once, so the iTM stays unreachable.
+    gone = aiohttp.ClientConnectionError("gone")
+    with (
+        patch.object(itm, "handle", side_effect=gone),
+        pytest.raises(HomeAssistantError),
+    ):
         await _set_fan_mode(hass, "high")
     assert state_of(hass, ROOM).attributes["fan_mode"] == "medium"
 

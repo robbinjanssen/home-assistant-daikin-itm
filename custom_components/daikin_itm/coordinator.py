@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import math
 from typing import TYPE_CHECKING, Any
 
 import aiohttp
@@ -436,7 +437,8 @@ class ItmCoordinator(DataUpdateCoordinator[dict[str, Unit]]):
                 # The allowed setpoints depend on the operation mode, so the last
                 # read may be out of date: show the ones the unit accepts now.
                 self._read[key] = dataclasses.replace(
-                    self._read[key], setpoint_range=err.allowed
+                    self._read[key],
+                    setpoint_range=_whole_degrees(err.low, err.high),
                 )
             self.async_set_updated_data(self._shown())
             raise ServiceValidationError(
@@ -445,8 +447,8 @@ class ItmCoordinator(DataUpdateCoordinator[dict[str, Unit]]):
                 translation_placeholders={
                     "unit": self.display_name(key),
                     "temperature": str(err.value),
-                    "min": str(min(err.allowed, default="?")),
-                    "max": str(max(err.allowed, default="?")),
+                    "min": "?" if err.low is None else f"{err.low:g}",
+                    "max": "?" if err.high is None else f"{err.high:g}",
                 },
             ) from err
         except BaseException as err:
@@ -641,6 +643,24 @@ def _limit(limit: TempLimit) -> tuple[float, float] | None:
     if limit.enabled and limit.minimum is not None and limit.maximum is not None:
         return (limit.minimum, limit.maximum)
     return None
+
+
+def _whole_degrees(low: float | None, high: float | None) -> tuple[int, ...]:
+    """Return the whole degrees from low to high, as the operation panel offers them.
+
+    Args:
+    ----
+        low: The lowest setpoint the unit accepts, None if unknown.
+        high: The highest setpoint the unit accepts, None if unknown.
+
+    Returns:
+    -------
+        The whole degrees within the range, empty if it is unknown.
+
+    """
+    if low is None or high is None:
+        return ()
+    return tuple(range(math.ceil(low), math.floor(high) + 1))
 
 
 def _service_error(err: BaseException) -> HomeAssistantError | None:

@@ -42,6 +42,27 @@ async def test_unload(hass: HomeAssistant, init_integration: MockConfigEntry) ->
     assert init_integration.state is ConfigEntryState.NOT_LOADED
 
 
+async def test_unload_ends_a_background_check(
+    hass: HomeAssistant, init_integration: MockConfigEntry, itm: FakeITM
+) -> None:
+    """Test unloading ends the check of a write that found its change made.
+
+    Without closing the client the check would outlive the entry, logged in.
+    """
+    init_integration.runtime_data.client.verify_timeout = 60
+    assert itm.units[1].running
+    mode = HVACMode(itm.units[1].mode.lower())
+    await hass.services.async_call(
+        "climate",
+        "set_hvac_mode",
+        {"entity_id": ROOM, "hvac_mode": mode},
+        blocking=True,
+    )
+    assert itm.session is not None  # the check holds the write's login
+    assert await hass.config_entries.async_unload(init_integration.entry_id)
+    assert itm.session is None
+
+
 async def test_setup_retries_when_itm_unreachable(
     hass: HomeAssistant, itm: FakeITM, mock_config_entry: MockConfigEntry
 ) -> None:

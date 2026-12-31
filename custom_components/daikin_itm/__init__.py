@@ -109,7 +109,8 @@ def _async_update_firmware(hass: HomeAssistant, coordinator: ItmCoordinator) -> 
 async def async_unload_entry(hass: HomeAssistant, entry: ItmConfigEntry) -> bool:
     """Unload a config entry.
 
-    No session is held between polls, so there is nothing to log out here.
+    No session is held between polls, but a write that found its change made
+    already may still be checking in the background: closing the client ends it.
 
     Args:
     ----
@@ -123,7 +124,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: ItmConfigEntry) -> bool
     """
     # The count of refused logins starts again after loading.
     ir.async_delete_issue(hass, DOMAIN, f"login_rejected_{entry.entry_id}")
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    await entry.runtime_data.client.close()
+    return True
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ItmConfigEntry) -> None:
