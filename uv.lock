@@ -2855,7 +2855,7 @@ wheels = [
 [[package]]
 name = "python-daikin-itm"
 version = "0.0.0"
-source = { git = "https://github.com/robbinjanssen/python-daikin-itm.git?branch=main#49f7fffd3beff473374f4d784e9ed7bf57c26af3" }
+source = { git = "https://github.com/robbinjanssen/python-daikin-itm.git?branch=main#f2e7bb702e56c47754716af92122d04042afa6da" }
 dependencies = [
     { name = "aiohttp" },
 ]
